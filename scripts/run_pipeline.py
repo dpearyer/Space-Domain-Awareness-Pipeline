@@ -1,7 +1,9 @@
 from sgp4.conveniences import sat_epoch_datetime
-from sda import data, propagate, dynamics
+from sda import data, propagate, dynamics, conjunction
 import numpy as np
 import matplotlib.pyplot as plt
+from datetime import timedelta
+
 
 # Step 1: load data
 records = []
@@ -58,3 +60,10 @@ ric_2b = ric(st_2b[:, :3] - r_sgp4, r_sgp4, v_sgp4)
 ric_j2 = ric(st_j2[:, :3] - r_sgp4, r_sgp4, v_sgp4)
 print("24 h two-body R/I/C:", ric_2b[-1].round(1))
 print("24 h J2       R/I/C:", ric_j2[-1].round(2))
+
+
+cands = conjunction.apogee_perigee_filter(iss, sats)
+hits = conjunction.screen(iss_name, iss, cands, jd, fr, t_s)
+for h in hits[:10]:
+    tca = ep + timedelta(seconds=h["tca_s"])
+    print(f"{h['secondary']:<24} {h['miss_km']:8.2f} km  {tca:%Y-%m-%d %H:%M:%S}  {h['rel_speed_kms']:.2f} km/s")
