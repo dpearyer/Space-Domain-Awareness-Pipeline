@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Environments
+.venv/
+venv/
+.env
+
+# Downloaded data
+data/*
+!data/.gitkeep
+
+# Editors
+.vscode/
+.idea/
