@@ -67,3 +67,15 @@ hits = conjunction.screen(iss_name, iss, cands, jd, fr, t_s)
 for h in hits[:10]:
     tca = ep + timedelta(seconds=h["tca_s"])
     print(f"{h['secondary']:<24} {h['miss_km']:8.2f} km  {tca:%Y-%m-%d %H:%M:%S}  {h['rel_speed_kms']:.2f} km/s")
+    
+# Step 4: conjunction screening
+cands = conjunction.apogee_perigee_filter(iss, sats)
+hits = conjunction.screen(iss_name, iss, cands, jd, fr, t_s)
+
+# ranked output (replaces the old for-loop)
+sat_by_id = {s.satnum: s for _, s in sats}
+for h in hits[:10]:
+    tca = ep + timedelta(seconds=h["tca_s"])
+    age_d = (tca - sat_epoch_datetime(sat_by_id[h["norad_id"]])).total_seconds() / 86400
+    print(f"{h['norad_id']:>6} {h['secondary']:<20} {h['miss_km']:7.2f} km  "
+          f"{tca:%H:%M:%S}  {h['rel_speed_kms']:.2f} km/s  data age {age_d:.1f} d")
