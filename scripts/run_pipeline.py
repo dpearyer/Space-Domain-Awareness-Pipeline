@@ -1,9 +1,60 @@
-"""Run the full SDA pipeline end to end."""
+from sgp4.conveniences import sat_epoch_datetime
+from sda import data, propagate, dynamics
+import numpy as np
+import matplotlib.pyplot as plt
+
+# Step 1: load data
+records = []
+for group in ["stations", "cosmos-2251-debris", "iridium-33-debris"]:
+    records += data.fetch_gp(group)
+sats = data.load_omm(records)
+print(f"loaded {len(sats)} objects")
+
+# Step 2: propagate
+i_iss = next(i for i, (_, s) in enumerate(sats) if s.satnum == 25544)
+iss_name, iss = sats[i_iss]
+ep = sat_epoch_datetime(iss)
+start = (ep.year, ep.month, ep.day, ep.hour, ep.minute, ep.second + ep.microsecond / 1e6)
+jd, fr, t_s = propagate.time_grid(start, hours=24, step_s=60)
+r, v, err = propagate.propagate_teme(sats, jd, fr)
+print(r.shape, err.any(axis=1).sum(), "failures")
+
+# ISS altitude should sit around 400-420 km
+alt = np.linalg.norm(r[i_iss], axis=1) - 6378.135
+print(f"ISS altitude: {alt.min():.0f}-{alt.max():.0f} km")
+
+# ground track: TEME -> ITRS via Skyfield, first 3 hours
+_, _, lat, lon = propagate.to_gcrs_and_itrs(iss, start, t_s[:181])
+plt.figure(figsize=(8, 4))
+plt.scatter(lon, lat, s=2)
+plt.xlim(-180, 180); plt.ylim(-90, 90)
+plt.xlabel("Longitude (deg)"); plt.ylabel("Latitude (deg)")
+plt.title(f"{iss_name} ground track, first 3 h")
+plt.grid(alpha=0.3)
+plt.savefig("plots/ground_track.png", dpi=150)
 
 
-def main() -> None:
-    pass
+r_sgp4, v_sgp4 = r[i_iss], v[i_iss]
+st_2b = dynamics.propagate(r_sgp4[0], v_sgp4[0], t_s, use_j2=False)
+st_j2 = dynamics.propagate(r_sgp4[0], v_sgp4[0], t_s, use_j2=True)
+err_2b = np.linalg.norm(st_2b[:, :3] - r_sgp4, axis=1)
+err_j2 = np.linalg.norm(st_j2[:, :3] - r_sgp4, axis=1)
 
+fig, ax = plt.subplots(figsize=(8, 4.5))
+ax.semilogy(t_s[1:] / 3600, err_2b[1:], label="Two-body")
+ax.semilogy(t_s[1:] / 3600, err_j2[1:], label="Two-body + J2")
+ax.set_xlabel("Hours since epoch"); ax.set_ylabel("Position difference from SGP4 (km)")
+ax.legend(); ax.grid(alpha=0.3)
+fig.savefig("plots/error_growth.png", dpi=150)
 
-if __name__ == "__main__":
-    main()
+def ric(dr, r_ref, v_ref):
+    """Project position errors onto radial, in-track, cross-track axes."""
+    R = r_ref / np.linalg.norm(r_ref, axis=1, keepdims=True)
+    C = np.cross(r_ref, v_ref); C /= np.linalg.norm(C, axis=1, keepdims=True)
+    I = np.cross(C, R)
+    return np.stack([np.sum(dr * R, 1), np.sum(dr * I, 1), np.sum(dr * C, 1)], axis=1)
+
+ric_2b = ric(st_2b[:, :3] - r_sgp4, r_sgp4, v_sgp4)
+ric_j2 = ric(st_j2[:, :3] - r_sgp4, r_sgp4, v_sgp4)
+print("24 h two-body R/I/C:", ric_2b[-1].round(1))
+print("24 h J2       R/I/C:", ric_j2[-1].round(2))
