@@ -28,7 +28,7 @@ def _distance_at(primary, secondary, jd0, fr0, t_s):
     return float(np.linalg.norm(np.subtract(r1, r2)))
 
 
-def screen(primary_name, primary, catalog, jd, fr, t_s, coarse_km=500.0, report_km=None):
+def screen(primary_name, primary, catalog, jd, fr, t_s, coarse_km=500.0, report_km=None, attached_km=5.0):
     """Coarse sweep on the time grid, then refine each local minimum.
     Returns a list of dicts sorted by miss distance."""
     others = [(n, s) for n, s in catalog if s.satnum != primary.satnum]
@@ -36,11 +36,15 @@ def screen(primary_name, primary, catalog, jd, fr, t_s, coarse_km=500.0, report_
     err, r, v = arr.sgp4(jd, fr)
     d = np.linalg.norm(r[1:] - r[0], axis=2)          # (n_others, n_times)
     d[err[1:] != 0] = np.inf
+    # objects that never get more than attached_km away are docked to the primary
+    attached = d.max(axis=1) < attached_km
     step = t_s[1] - t_s[0]
     results = []
     for i, (name, sat) in enumerate(others):
+        if attached[i]:
+            continue
         di = d[i]
-        idx = np.where((di[1:-1] <= di[:-2]) & (di[1:-1] <= di[2:])
+        idx = np.where((di[1:-1] < di[:-2]) & (di[1:-1] <= di[2:])
                        & (di[1:-1] < coarse_km))[0] + 1
         for k in idx:
             res = minimize_scalar(
