@@ -79,3 +79,24 @@ for h in hits[:10]:
     age_d = (tca - sat_epoch_datetime(sat_by_id[h["norad_id"]])).total_seconds() / 86400
     print(f"{h['norad_id']:>6} {h['secondary']:<20} {h['miss_km']:7.2f} km  "
           f"{tca:%H:%M:%S}  {h['rel_speed_kms']:.2f} km/s  data age {age_d:.1f} d")
+    
+# ---- README numbers ------------------------------------------------------
+from sgp4 import omm
+from sgp4.api import Satrec
+from sgp4.exporter import export_omm
+
+# 1. J2 error with drag turned off in SGP4
+rec = export_omm(iss, iss_name)
+rec["BSTAR"] = 0.0
+iss_nodrag = Satrec()
+omm.initialize(iss_nodrag, rec)
+_, r_nd, _ = iss_nodrag.sgp4_array(jd, fr)
+err_j2_nd = np.linalg.norm(st_j2[:, :3] - r_nd, axis=1)
+print(f"\nJ2 error at 24 h: with drag {err_j2[-1]:.2f} km, drag off {err_j2_nd[-1]:.2f} km")
+
+# 2. NORAD IDs for the conjunction table
+print("\nConjunction table rows:")
+for h in hits[:3]:
+    tca = ep + timedelta(seconds=h["tca_s"])
+    print(f"| {h['norad_id']} | {h['secondary']} | {h['miss_km']:.2f} km "
+          f"| {tca:%Y-%m-%d %H:%M:%S} | {h['rel_speed_kms']:.2f} km/s |")

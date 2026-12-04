@@ -1,6 +1,6 @@
 # Space Domain Awareness Pipeline
 
-![tests](https://github.com/YOUR-USERNAME/sda-pipeline/actions/workflows/tests.yml/badge.svg)
+![tests](https://github.com/dpearyer/sda-pipeline/actions/workflows/tests.yml/badge.svg)
 
 A Python pipeline that propagates 709 cataloged objects from public CelesTrak data, validates a custom two-body + J2 propagator against SGP4, and screens the International Space Station for close approaches.
 
@@ -19,19 +19,17 @@ What the error breakdown shows:
 
 - **The two-body cross-track error is J2 nodal regression.** J2 rotates the ISS orbit plane westward ~5°/day. The predicted peak cross-track offset is r · sin(i) · ΔΩ ≈ 6,790 km × 0.78 × 0.087 rad ≈ 460 km. Measured: 457 km.
 - **The two-body in-track error is a timing error.** At the ISS's 51.6° inclination, J2 speeds up motion along the orbit; that accounts for roughly 500 km/day of the in-track lag. The remainder comes from the slightly wrong period that two-body infers from an initial state that already includes J2.
-- **The remaining J2 error is mostly drag.** About 85% of the residual is in-track, which matches a missing drag force: drag lowers the orbit, a lower orbit moves faster, and the real ISS pulls ahead. Disabling drag in SGP4 (B* = 0) reduced the residual from 2.3 km to **X.XX km**. <!-- TODO: fill in from the drag-off check -->
+- **Drag is the largest piece of the remaining J2 error.** About 85% of the residual is in-track, which matches a missing drag force: drag lowers the orbit, a lower orbit moves faster, and the real ISS pulls ahead. Disabling drag in SGP4 (B* = 0) cut the residual from 2.27 km to 0.99 km. The last ~1 km comes from higher-order gravity terms (J3, J4) and SGP4's analytic approximations.
 
 ### ISS conjunction screening (24 h from the 2026-12-04 ISS element epoch)
 
 | NORAD ID | Object | Miss distance | TCA (UTC) | Relative speed |
 | --- | --- | ---: | --- | ---: |
-| XXXXX | COSMOS 2251 DEB | 65.99 km | 2026-12-04 18:32:56 | 13.12 km/s |
-| XXXXX | COSMOS 2251 DEB | 261.74 km | 2026-12-04 17:46:07 | 13.00 km/s |
-| XXXXX | COSMOS 2251 DEB | 383.99 km | 2026-12-04 19:20:10 | 13.01 km/s |
+| 36441 | COSMOS 2251 DEB | 65.99 km | 2026-12-04 18:32:56 | 13.12 km/s |
+| 36441 | COSMOS 2251 DEB | 261.74 km | 2026-12-04 17:46:07 | 13.00 km/s |
+| 36441 | COSMOS 2251 DEB | 383.99 km | 2026-12-04 19:20:10 | 13.01 km/s |
 
-<!-- TODO: fill in NORAD IDs (and a data-age column if you added it) -->
-
-The closest approach was 66 km. The ~13 km/s relative speed reflects a steep crossing between the ISS (51.6° inclination) and Cosmos 2251 debris (~74°). The three entries are ~47 minutes apart, half an orbit: crossing orbits meet at two opposite points each revolution.
+All three encounters are the same object, debris fragment 36441 from the 2009 Iridium 33–Cosmos 2251 collision. Its closest pass was 66 km. The ~13 km/s relative speed reflects a steep crossing between the ISS (51.6° inclination) and Cosmos 2251 debris (~74°). The passes are ~47 minutes apart, half an orbit, because two crossing orbits meet at two opposite points each revolution.
 
 ![ISS ground track](plots/ground_track.png)
 
@@ -72,7 +70,7 @@ The closest approach was 66 km. The ~13 km/s relative speed reflects a steep cro
 ## How to run
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/sda-pipeline.git
+git clone https://github.com/dpearyer/sda-pipeline.git
 cd sda-pipeline
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
